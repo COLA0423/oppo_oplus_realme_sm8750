@@ -251,15 +251,18 @@ jobs:
           # 进入内核工作目录
           cd kernel_workspace
           if [[ ${{ github.event.inputs.ksu_type }} == "sukisu" || ${{ github.event.inputs.ksu_type }} == "bakasu" ]]; then
-            echo "正在配置BakaSU（由于SukiSU长期未维护无法正常编译，且BakaSU兼容sukisu管理器，故SukiSU源码仓库已重定向为bakasu）..."
-            curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/refs/heads/main/kernel/setup.sh" | bash -s main
-            echo 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%-%COMMIT_SHA%@cctv18"' >> ./common/arch/arm64/configs/gki_defconfig
+            echo "正在配置SukiSU Ultra（锚定到管理器 41068-6 对应的提交 d6b36700f3bd：UAPI=6，包名 com.sukisu.ultra，签名 0x35c/947ae9...）..."
+            curl -LSs "https://raw.githubusercontent.com/SukiSU-Nova/SukiSU-Nova/d6b36700f3bd/kernel/setup.sh" | bash -s d6b36700f3bd
+            # SukiSU 内置 KPM（与 workflow 的 kpm_enable/KPatch-Next 互斥，勿同时开）
+            echo 'CONFIG_KPM=y' >> ./common/arch/arm64/configs/gki_defconfig
             cd ./KernelSU
-            # 生成自定义版本号（基于提交计数）, 失败时使用 114514
-            KSU_VERSION=$(expr $(git rev-list --count main) + 30700 2>/dev/null || echo 114514)
-            # 存储版本号到 GitHub 环境变量
-            echo "KSUVER=$KSU_VERSION" >> $GITHUB_ENV
-            echo "ksuver=$KSU_VERSION" >> $GITHUB_OUTPUT
+            # 关键：Kbuild 优先用 GitHub API 在线取 main 分支提交数算版本号，
+            # 锚定旧提交后必须固定为本地值，否则版本号会被算成 41xxx 的错误值
+            sed -i 's/^LOCAL_COUNT.*:=.*/LOCAL_COUNT     := 3883/' kernel/Kbuild
+            # 40000 + 3883 - 2815 = 41068
+            grep -n "LOCAL_COUNT\|KSU_VERSION  *:=" kernel/Kbuild | head -5
+            echo "KSUVER=41068" >> $GITHUB_ENV
+            echo "ksuver=41068" >> $GITHUB_OUTPUT
           elif [[ ${{ github.event.inputs.ksu_type }} == "ksunext" ]]; then
             echo "正在配置KernelSU Next..."
             curl -LSs "https://raw.githubusercontent.com/pershoot/KernelSU-Next/refs/heads/dev-susfs/kernel/setup.sh" | bash -s dev-susfs
